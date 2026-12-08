@@ -28,6 +28,7 @@ async def get_available_models(
         models = await gemini_service.get_available_models()
         return models
         
-    except Exception as e:
-        logger.error(f"Error fetching models: {e}")
-        raise HTTPException(status_code=500, detail="Failed to fetch available models")
+    except Exception as exc:
+        status = getattr(exc, "code", None)
+        logger.error("Gemini model lookup failed (%s, upstream status %s)", type(exc).__name__, status)
+        raise HTTPException(status_code=500, detail="Failed to fetch available models") from exc
