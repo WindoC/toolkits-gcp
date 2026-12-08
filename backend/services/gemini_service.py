@@ -1,5 +1,4 @@
 from google import genai
-import asyncio
 import logging
 from typing import AsyncGenerator, Optional, Dict, List, Tuple
 from config import settings
@@ -311,70 +310,23 @@ class GeminiService:
             return text  # Return original text on error
     
     async def get_available_models(self) -> List[Dict[str, str]]:
-        """
-        Get list of available Gemini models that support generateContent
-        
-        Returns:
-            List[Dict[str, str]]: List of models with id and name
-        """
-        try:
-            models = []
-            logger.info("Fetching available models from Google AI API...")
-            
-            # Use the synchronous models.list() method - it's not async
-            for model in self.client.models.list():
-                logger.debug(f"Checking model: {model.name}, supported_actions: {getattr(model, 'supported_actions', 'None')}")
-                
-                # Check if model supports generateContent action
-                if hasattr(model, 'supported_actions') and 'generateContent' in model.supported_actions:
-                    # Extract model name and create a display name
-                    model_id = model.name
-                    # Remove 'models/' prefix if present
-                    display_name = model_id.replace('models/', '')
-                    # Create a more readable name
-                    display_name = display_name.replace('gemini-', 'Gemini ').replace('-', ' ').title()
-                    
-                    models.append({
-                        'id': model_id,
-                        'name': display_name,
-                        'description': f'Google {display_name} model'
-                    })
-                    logger.info(f"Added model: {model_id} -> {display_name}")
-            
-            # Sort models by name
-            models.sort(key=lambda x: x['name'])
-            logger.info(f"Found {len(models)} models that support generateContent")
-            
-            # If no models found, return fallback
-            if not models:
-                logger.warning("No models found from API, returning fallback models")
-                return self._get_fallback_models()
-                
-            return models
-            
-        except Exception as e:
-            logger.error(f"Error fetching available models: {e}")
-            return self._get_fallback_models()
-    
-    def _get_fallback_models(self) -> List[Dict[str, str]]:
-        """Return fallback models if API fails"""
-        return [
-            {
-                'id': 'gemini-2.5-flash',
-                'name': 'Gemini 2.5 Flash',
-                'description': 'Fast and versatile model for most tasks'
-            },
-            {
-                'id': 'gemini-2.5-pro',
-                'name': 'Gemini 2.5 Pro',
-                'description': 'The most powerful model for demanding tasks'
-            },
-            {
-                'id': 'gemini-2.5-flash-lite',
-                'name': 'Gemini 2.5 Flash Lite',
-                'description': 'Best performance for complex reasoning tasks'
-            }
-        ]
+        """Fetch the current catalog of models that support generateContent."""
+        models = []
+        async for model in await self.client.aio.models.list():
+            if not model.name or 'generateContent' not in (model.supported_actions or []):
+                continue
+
+            display_name = model.name.removeprefix('models/').replace('-', ' ').title()
+            models.append({
+                'id': model.name,
+                'name': display_name,
+                'description': f'Google {display_name} model',
+            })
+
+        if not models:
+            raise RuntimeError("Google AI returned no models supporting generateContent")
+
+        return sorted(models, key=lambda model: model['name'])
 
 
 # Global service instance

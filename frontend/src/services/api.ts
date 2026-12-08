@@ -596,6 +596,7 @@ export class APIService {
   async getAvailableModels(): Promise<Array<{id: string, name: string, description: string}>> {
     const response = await fetch(`${API_BASE_URL}/api/models/`, {
       headers: this.getAuthHeaders(),
+      cache: 'no-store',
     });
     
     if (!response.ok) {
